@@ -1,0 +1,227 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String  @id @default(uuid())
+  name          String
+  phone         String
+  identifier    String
+  document      String
+  image         String?
+
+  seller        Seller?
+  driver        Driver?
+  client        Client?
+  addresses     Address[]
+}
+
+model Address {
+  id              String @id @default(uuid())
+  street          String
+  number          String?
+  complement      String?
+  referencePoint  String?
+  city            String
+  state           String
+  zipCode         String
+
+  userId          String
+
+  user            User @relation(fields: [userId], references: [id])
+}
+
+model BankingInfo {
+  id               String     @id @default(uuid())
+  accountNumber    BigInt
+  holderName       String
+  holderIdentifier String
+  agency           String
+  operation        String?
+
+  sellers Seller[]
+  drivers Driver[]
+}
+
+model Driver {
+  id            String     @id @default(uuid())
+
+  userId        String     @unique
+  bankingInfoId String     @unique
+  
+  user          User      @relation(fields: [userId], references: [id])
+  bankingInfo   BankingInfo @relation(fields: [bankingInfoId], references: [id])
+}
+
+model DriverVehicle {
+  id            String    @id @default(uuid())
+  plate         String
+  categoty      VehicleCategories
+}
+
+enum VehicleCategories {
+  BIKE
+  MOTORCYCLE
+  CAR
+}
+
+model Seller {
+  id            String     @id @default(uuid())
+  companyName   String
+
+  userId        String    @unique
+  bankingInfoId String    @unique
+
+  user          User   @relation(fields: [userId], references: [id])
+  bankingInfo   BankingInfo @relation(fields: [bankingInfoId], references: [id])
+  products      SellerProduct[]
+}
+
+model ProductCategory {
+  id       String      @id @default(uuid())
+  name     String
+  icon     String?
+
+  products Product[]
+}
+
+model Product {
+  id             String      @id @default(uuid())
+  name           String  @db.VarChar(45)
+
+  categoryId     String
+
+  category       ProductCategory @relation(fields: [categoryId], references: [id])
+  sellerProducts SellerProduct[]
+}
+
+model SellerProduct {
+  id              String     @id @default(uuid())
+  title           String
+  brand           String
+  description     String?
+  careLevel       CareLevels
+  image           String?
+  price           Decimal @db.Decimal(10, 2)
+  
+  sellerId        String
+  productId       String
+  
+  product         Product @relation(fields: [productId], references: [id])
+  seller          Seller @relation(fields: [sellerId], references: [id])
+  details         SellerProductDetails[]
+  orderProducts   OrderProduct[]
+}
+
+enum CareLevels {
+  BAIXO
+  MEDIO
+  ALTO
+}
+
+model SellerProductDetails {
+  id             String     @id @default(uuid())
+  color          Colors?
+  size           Sizes?
+  stock          Int
+
+  sellerProductId String
+
+  sellerProduct  SellerProduct @relation(fields: [sellerProductId], references: [id])
+}
+
+enum Colors {
+  VERMELHO
+  BRANCO
+  AMARELO
+  LARANJA
+  VERDE
+  AZUL
+  CINZA
+  ROSA
+  ROXO
+  BEGE
+}
+
+enum Sizes {
+  PP
+  P
+  M
+  G
+  GG
+  XG
+  XG1
+  XG2
+  XG3
+}
+
+model Client {
+  id       String     @id @default(uuid())
+
+  userId   String    @unique
+
+  user     User   @relation(fields: [userId], references: [id])
+  orders   Order[]
+  cardInfos CardInfo[]
+}
+
+model CardInfo {
+  id             String     @id @default(uuid())
+  expirationDate DateTime
+  number         BigInt
+  securityCode   Int
+  brand          String
+
+  clientId       String
+
+  client         Client @relation(fields: [clientId], references: [id])
+}
+
+model Order {
+  id             String      @id @default(uuid())
+  totalPrice     Decimal @db.Decimal(15, 2)
+  paymentMethod  PaymentMethods?
+  completeDate   DateTime?
+  createdAt      DateTime @default(now())
+
+  clientId       String
+
+  status         OrderStatus @default(DRAFT)
+  client         Client  @relation(fields: [clientId], references: [id])
+
+  orderProducts OrderProduct[]
+}
+
+enum PaymentMethods {
+  CARTAO
+  PIX
+}
+
+enum OrderStatus {
+  COMPLETED
+  ON_GOING
+  DRAFT
+}
+
+model OrderProduct {
+  id              String     @id @default(uuid())
+  quantity        Int
+
+  orderId         String
+  sellerProductId String
+
+  order           Order?  @relation(fields: [orderId], references: [id])
+  sellerProduct   SellerProduct? @relation(fields: [sellerProductId], references: [id])
+}
